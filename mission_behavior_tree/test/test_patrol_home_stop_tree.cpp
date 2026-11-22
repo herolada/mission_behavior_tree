@@ -142,6 +142,24 @@ TEST_F(PatrolHomeStopTree, StopHaltsPatrolStopsOnceAndHolds)
   EXPECT_EQ(fake::switched, std::vector<std::string>{"stop"});
 }
 
+TEST_F(PatrolHomeStopTree, StopOnTheWayBackResumesTheWayBack)
+{
+  tickTimes(2);
+  fake::result["patrol"] = BT::NodeStatus::SUCCESS;  // forward leg done
+  tickTimes(2);
+  fake::result.erase("patrol");
+  ASSERT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)"}));
+
+  setMode("STOP");
+  tickTimes(3);
+  EXPECT_EQ(fake::halted, Goals{"patrol (reverse)"});
+
+  setMode("PATROL");
+  EXPECT_EQ(tickTimes(3), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)", "patrol (reverse)"}));
+  EXPECT_TRUE(fake::request["patrol (reverse)"].reverse);
+}
+
 TEST_F(PatrolHomeStopTree, StopWhileGoingHomeHaltsIt)
 {
   setMode("HOME");

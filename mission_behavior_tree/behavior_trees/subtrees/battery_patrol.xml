@@ -6,11 +6,12 @@
   Use with <SubTree ID="BatteryPatrol" _autoremap="true"/>. The including file
   must also include subtrees/needs_charging.xml and subtrees/go_home.xml.
   Reads: battery_topic, battery_low, battery_charged, battery_is_voltage,
-         patrol_route, patrol_wgs, patrol_loop, patrol_ping_pong,
-         everything GoHome reads,
+         patrol_route, patrol_wgs, patrol_back_and_forth, patrol_loop,
+         patrol_ping_pong, everything GoHome reads,
          recharging (bool latch, must exist as false before the first tick,
-         e.g. 'recharging: false' in the mission YAML; kept across restarts).
-  Writes: recharging.
+         e.g. 'recharging: false' in the mission YAML; kept across restarts),
+         patrol_backward (bool latch, the same way).
+  Writes: recharging, patrol_backward.
   Needs the nav2_is_battery_low_condition_bt_node plugin.
 
   WhileDoElse re-checks NeedsCharging on every tick and halts the branch it
@@ -41,15 +42,50 @@
 
         <Sequence name="patrol">
           <SetBlackboard output_key="recharging" value="false"/>
-          <!-- Looping or ping-pong, so it stays RUNNING until halted or failed
-               (with neither, it would finish and the tree would restart it). -->
-          <OperatorRequest name="patrol_route"
-                           goal="{patrol_route}" route="true" wgs="{patrol_wgs}"
-                           loop="{patrol_loop}" ping_pong="{patrol_ping_pong}"
-                           service="{operator_request_service}"
-                           state_topic="{commander_state_topic}"
-                           accept_timeout="{accept_timeout}"
-                           stuck_timeout="{stuck_timeout}"/>
+          <IfThenElse>
+            <ScriptCondition code="patrol_back_and_forth"/>
+
+            <!-- Back and forth as two alternating whole-route requests. The leg
+                 being driven is latched in patrol_backward and only flipped
+                 once a leg is done, so after a halt (STOP, charging, a failed
+                 tree) the same leg is requested again and the robot carries on
+                 in the direction it was going. -->
+            <KeepRunningUntilFailure name="patrol_back_and_forth">
+              <IfThenElse>
+                <ScriptCondition code="patrol_backward"/>
+                <Sequence name="patrol_backward">
+                  <OperatorRequest name="patrol_route_backward"
+                                   goal="{patrol_route}" route="true" wgs="{patrol_wgs}"
+                                   reverse="true"
+                                   service="{operator_request_service}"
+                                   state_topic="{commander_state_topic}"
+                                   accept_timeout="{accept_timeout}"
+                                   stuck_timeout="{stuck_timeout}"/>
+                  <SetBlackboard output_key="patrol_backward" value="false"/>
+                </Sequence>
+                <Sequence name="patrol_forward">
+                  <OperatorRequest name="patrol_route_forward"
+                                   goal="{patrol_route}" route="true" wgs="{patrol_wgs}"
+                                   service="{operator_request_service}"
+                                   state_topic="{commander_state_topic}"
+                                   accept_timeout="{accept_timeout}"
+                                   stuck_timeout="{stuck_timeout}"/>
+                  <SetBlackboard output_key="patrol_backward" value="true"/>
+                </Sequence>
+              </IfThenElse>
+            </KeepRunningUntilFailure>
+
+            <!-- One request, looping or ping-pong in crl_commander, so it stays
+                 RUNNING until halted or failed (with neither, it would finish
+                 and the tree would restart it). -->
+            <OperatorRequest name="patrol_route"
+                             goal="{patrol_route}" route="true" wgs="{patrol_wgs}"
+                             loop="{patrol_loop}" ping_pong="{patrol_ping_pong}"
+                             service="{operator_request_service}"
+                             state_topic="{commander_state_topic}"
+                             accept_timeout="{accept_timeout}"
+                             stuck_timeout="{stuck_timeout}"/>
+          </IfThenElse>
         </Sequence>
       </WhileDoElse>
     </Sequence>

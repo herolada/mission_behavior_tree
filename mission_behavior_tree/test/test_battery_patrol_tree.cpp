@@ -125,7 +125,7 @@ TEST_F(BatteryPatrolTree, RestartAfterFailureWhileRechargingKeepsGoingHome)
   EXPECT_EQ(fake::sent, (Goals{"home", "home"}));
 }
 
-TEST_F(BatteryPatrolTree, LoopsThePatrolAndGoesHomeAlongWgsRoute)
+TEST_F(BatteryPatrolTree, PatrolsForwardFirstAndGoesHomeAlongWgsRoute)
 {
   fake::battery = 100.0;
   tickTimes(3);
@@ -133,9 +133,12 @@ TEST_F(BatteryPatrolTree, LoopsThePatrolAndGoesHomeAlongWgsRoute)
   tickTimes(3);
   ASSERT_EQ(fake::sent, (Goals{"patrol", "home"}));
 
+  // Back and forth (the config default): plain whole-route legs.
   EXPECT_TRUE(fake::request["patrol"].route);
-  EXPECT_TRUE(fake::request["patrol"].loop);
+  EXPECT_TRUE(fake::request["patrol"].wgs);
+  EXPECT_FALSE(fake::request["patrol"].loop);
   EXPECT_FALSE(fake::request["patrol"].ping_pong);
+  EXPECT_FALSE(fake::request["patrol"].reverse);
   EXPECT_EQ(fake::request["patrol"].route_goal_point, "");
 
   EXPECT_TRUE(fake::request["home"].route);
@@ -145,8 +148,76 @@ TEST_F(BatteryPatrolTree, LoopsThePatrolAndGoesHomeAlongWgsRoute)
   EXPECT_EQ(fake::request["home"].route_goal_point, "home");
 }
 
+TEST_F(BatteryPatrolTree, BackAndForthAlternatesForwardAndReversedLegs)
+{
+  fake::battery = 100.0;
+  tickTimes(3);
+  ASSERT_EQ(fake::sent, Goals{"patrol"});
+
+  fake::result["patrol"] = BT::NodeStatus::SUCCESS;  // reached the last waypoint
+  EXPECT_EQ(tickTimes(3), BT::NodeStatus::RUNNING);
+  fake::result.erase("patrol");
+  ASSERT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)"}));
+  EXPECT_TRUE(fake::request["patrol (reverse)"].reverse);
+  EXPECT_TRUE(fake::request["patrol (reverse)"].route);
+  EXPECT_FALSE(fake::request["patrol (reverse)"].loop);
+
+  fake::result["patrol (reverse)"] = BT::NodeStatus::SUCCESS;  // back at the first one
+  EXPECT_EQ(tickTimes(3), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)", "patrol"}));
+  EXPECT_TRUE(fake::halted.empty());
+}
+
+TEST_F(BatteryPatrolTree, ChargingTripResumesTheReversedLeg)
+{
+  fake::battery = 100.0;
+  tickTimes(2);
+  fake::result["patrol"] = BT::NodeStatus::SUCCESS;
+  tickTimes(2);
+  fake::result.erase("patrol");
+  ASSERT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)"}));
+
+  // Low on the way back: home, charge, then the way back again.
+  fake::battery = 15.0;
+  tickTimes(3);
+  fake::result["home"] = BT::NodeStatus::SUCCESS;
+  tickTimes(3);
+  fake::battery = 95.0;
+  EXPECT_EQ(tickTimes(3), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)", "home", "patrol (reverse)"}));
+  EXPECT_EQ(fake::halted, Goals{"patrol (reverse)"});
+}
+
+TEST_F(BatteryPatrolTree, FailedLegFailsTheTreeAndTheRestartKeepsTheLeg)
+{
+  fake::battery = 100.0;
+  tickTimes(2);
+  fake::result["patrol"] = BT::NodeStatus::SUCCESS;
+  tickTimes(2);
+  fake::result.erase("patrol");
+  fake::result["patrol (reverse)"] = BT::NodeStatus::FAILURE;  // e.g. stuck
+  EXPECT_EQ(tickTimes(1), BT::NodeStatus::FAILURE);
+  tree_.haltTree();
+
+  fake::result.erase("patrol (reverse)");
+  EXPECT_EQ(tickTimes(2), BT::NodeStatus::RUNNING);
+  EXPECT_EQ(fake::sent, (Goals{"patrol", "patrol (reverse)", "patrol (reverse)"}));
+}
+
+TEST_F(BatteryPatrolTree, SingleRequestPatrolLoopsByDefault)
+{
+  tree_.rootBlackboard()->set("patrol_back_and_forth", false);
+  fake::battery = 100.0;
+  tickTimes(3);
+  ASSERT_EQ(fake::sent, Goals{"patrol"});
+  EXPECT_TRUE(fake::request["patrol"].loop);
+  EXPECT_FALSE(fake::request["patrol"].ping_pong);
+  EXPECT_FALSE(fake::request["patrol"].reverse);
+}
+
 TEST_F(BatteryPatrolTree, PatrolPingPongIsTakenFromTheBlackboard)
 {
+  tree_.rootBlackboard()->set("patrol_back_and_forth", false);
   tree_.rootBlackboard()->set("patrol_loop", false);
   tree_.rootBlackboard()->set("patrol_ping_pong", true);
   fake::battery = 100.0;

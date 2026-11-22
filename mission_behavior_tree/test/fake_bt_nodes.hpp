@@ -20,6 +20,7 @@ namespace fake
 {
 
 inline double battery = 100.0;
+// Requests are keyed by their goal, with " (reverse)" appended for reverse ones.
 inline std::vector<std::string> sent;    // goal of every request sent, in order
 inline std::vector<std::string> halted;  // goal of every request halted, in order
 inline std::map<std::string, BT::NodeStatus> result;  // onRunning() result per goal
@@ -72,10 +73,12 @@ public:
 
   BT::NodeStatus onStart() override
   {
-    goal_ = getInput<std::string>("goal").value();
+    const bool reverse = getInput<bool>("reverse").value();
+    goal_ = getInput<std::string>("goal").value() + (reverse ? " (reverse)" : "");
     sent.push_back(goal_);
     auto & r = request[goal_];
-    r.goal = goal_;
+    r.goal = getInput<std::string>("goal").value();
+    r.reverse = reverse;
     r.route = getInput<bool>("route").value();
     r.wgs = getInput<bool>("wgs").value();
     r.route_goal_point = getInput<std::string>("route_goal_point").value();

@@ -84,13 +84,16 @@ Sequence
 └── WhileDoElse
     ├── NeedsCharging:  IsBatteryLow(battery_low)  OR  (recharging AND IsBatteryLow(battery_charged))
     ├── go_home_and_charge:  recharging := true → GoHome → wait until charged
-    └── patrol:              recharging := false → OperatorRequest(patrol_route, loop / ping_pong)
+    └── patrol:              recharging := false →
+                               patrol_back_and_forth: forward leg ⇄ reversed leg (latched in patrol_backward)
+                               otherwise:             OperatorRequest(patrol_route, loop / ping_pong)
 ```
 
 - The condition is re-checked every tick, the branch switched away from is halted.
 - `recharging` is a latch: below `battery_low` the robot goes home and stays there until the battery is above `battery_charged`.
 - A failing branch fails the whole tree (it never falls through to the other branch), `mission_bt_node` restarts it after `retry_delay_sec`.
-- The patrol route is requested with `patrol_loop` (default) or `patrol_ping_pong` (back and forth along the route, overrides `patrol_loop`), so it never finishes on its own. With both false it would finish, and the tree would restart and request it again. After charging, the patrol always starts again in the forward direction.
+- With `patrol_back_and_forth: true` (default) the robot patrols `patrol_route` back and forth as two alternating whole-route requests, the route forward and then reversed (`reverse` of `OperatorRequest`). The leg being driven is latched in the blackboard entry `patrol_backward`, which flips only once a leg is done. After a halt (STOP / HOME in `patrol_home_stop.xml`, a charging trip, a failed and restarted tree) the same leg is requested again, so the robot carries on in the direction it was going, from the nearest waypoint. `patrol_backward` must exist as `false` before the first tick, like `recharging`. Each turnaround is a new request, so the robot briefly stops and replans at both ends.
+- With `patrol_back_and_forth: false` the route is a single request with `patrol_loop` or `patrol_ping_pong` (back and forth inside `crl_commander`, overrides `patrol_loop`), so it never finishes on its own. With both false it would finish, and the tree would restart and request it again. This ping-pong always starts forward again after a halt.
 - Going home drives the shortest part of the `home_route` route leading to its `home_route_goal_point` waypoint.
 - Nothing is decided before the first message on `battery_topic` (on every (re)start of the tree), because `IsBatteryLow` reports "not low" until it hears from the battery.
 
@@ -133,6 +136,7 @@ The request is sent once per entry of the node, never on re-ticks (every request
 | `route_goal_point` | empty | routes only: waypoint of the route to drive to, empty = whole route |
 | `loop` | `false` | whole routes only: continue from the first waypoint after the last one |
 | `ping_pong` | `false` | whole routes only: turn around at either end and drive the route back (overrides `loop`) |
+| `reverse` | `false` | whole routes only: drive the route from its last waypoint to its first one |
 | `service` | `/commander_operator/operator_request` | |
 | `state_topic` | `/crl_commander/state` | |
 | `accept_timeout` | `10.0` | [s] |

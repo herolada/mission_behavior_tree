@@ -57,6 +57,9 @@ public:
         "ping_pong", false,
         "Only for whole routes: turn around at either end and drive the route back "
         "(overrides loop)"),
+      BT::InputPort<bool>(
+        "reverse", false,
+        "Only for whole routes: drive the route from its last waypoint to its first one"),
       BT::InputPort<std::string>(
         "service", std::string("/commander_operator/operator_request"),
         "commander_operator's SendOperatorRequest service"),

@@ -56,11 +56,13 @@ BT::NodeStatus OperatorRequestAction::onStart()
   request_.route_goal_point = getInput<std::string>("route_goal_point").value();
   request_.loop  = getInput<bool>("loop").value();
   request_.ping_pong = getInput<bool>("ping_pong").value();
+  request_.reverse = getInput<bool>("reverse").value();
   description_ = std::string(request_.route ? "route" : "waypoint") +
     (request_.wgs ? " (wgs)" : "") + " '" + request_.goal + "'" +
     (request_.route_goal_point.empty() ? "" : " to '" + request_.route_goal_point + "'") +
     (request_.loop ? " (loop)" : "") +
-    (request_.ping_pong ? " (ping-pong)" : "");
+    (request_.ping_pong ? " (ping-pong)" : "") +
+    (request_.reverse ? " (reverse)" : "");
 
   monitor_ = RequestMonitor(
     getInput<double>("accept_timeout").value(), getInput<double>("stuck_timeout").value());

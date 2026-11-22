@@ -23,8 +23,14 @@ mission_behavior_tree:
       home_wgs: true
       patrol_route: patrol
       patrol_wgs: true
+      # true: patrol back and forth as alternating forward / reversed requests of
+      # patrol_route, resuming the leg it was on after a stop or a charging trip.
+      patrol_back_and_forth: true
+      patrol_backward: false    # latch of the leg being driven, must start false
+      # Only with patrol_back_and_forth: false – a single request:
       patrol_loop: true         # last waypoint → first one, over and over
-      patrol_ping_pong: false   # drive the route back and forth instead (overrides patrol_loop)
+      patrol_ping_pong: false   # back and forth in crl_commander (overrides patrol_loop),
+                                # always starts forward again after a stop
 
       operator_request_service: /commander_operator/operator_request
       commander_state_topic: /crl_commander/state
