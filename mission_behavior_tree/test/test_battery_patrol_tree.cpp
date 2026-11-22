@@ -135,12 +135,25 @@ TEST_F(BatteryPatrolTree, LoopsThePatrolAndGoesHomeAlongWgsRoute)
 
   EXPECT_TRUE(fake::request["patrol"].route);
   EXPECT_TRUE(fake::request["patrol"].loop);
+  EXPECT_FALSE(fake::request["patrol"].ping_pong);
   EXPECT_EQ(fake::request["patrol"].route_goal_point, "");
 
   EXPECT_TRUE(fake::request["home"].route);
   EXPECT_TRUE(fake::request["home"].wgs);
   EXPECT_FALSE(fake::request["home"].loop);
+  EXPECT_FALSE(fake::request["home"].ping_pong);
   EXPECT_EQ(fake::request["home"].route_goal_point, "home");
+}
+
+TEST_F(BatteryPatrolTree, PatrolPingPongIsTakenFromTheBlackboard)
+{
+  tree_.rootBlackboard()->set("patrol_loop", false);
+  tree_.rootBlackboard()->set("patrol_ping_pong", true);
+  fake::battery = 100.0;
+  tickTimes(3);
+  ASSERT_EQ(fake::sent, Goals{"patrol"});
+  EXPECT_FALSE(fake::request["patrol"].loop);
+  EXPECT_TRUE(fake::request["patrol"].ping_pong);
 }
 
 TEST(Nav2Plugins, IsBatteryLowLoadsWithThePortsTheTreeUses)

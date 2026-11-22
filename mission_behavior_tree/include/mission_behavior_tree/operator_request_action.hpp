@@ -20,7 +20,7 @@ namespace mission_behavior_tree
 // completed it:
 //   - SUCCESS once the commander took the request up (CommanderState.goal_id
 //     moved past the value seen before sending) and is idle again. A looping
-//     route is never idle, so it stays RUNNING until halted.
+//     or ping-pong route is never idle, so it stays RUNNING until halted.
 //   - FAILURE if commander_operator rejects the request (unknown name, the
 //     commander is down or refused the mode), if the request is not taken up
 //     within accept_timeout, or if the commander stays stuck for stuck_timeout.
@@ -53,6 +53,10 @@ public:
       BT::InputPort<bool>(
         "loop", false,
         "Only for whole routes: continue from the first waypoint after the last one"),
+      BT::InputPort<bool>(
+        "ping_pong", false,
+        "Only for whole routes: turn around at either end and drive the route back "
+        "(overrides loop)"),
       BT::InputPort<std::string>(
         "service", std::string("/commander_operator/operator_request"),
         "commander_operator's SendOperatorRequest service"),

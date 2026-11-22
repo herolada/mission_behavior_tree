@@ -28,6 +28,8 @@ mission_behavior_tree:
       home_wgs: true
       patrol_route: patrol
       patrol_wgs: true
+      patrol_loop: true         # last waypoint → first one, over and over
+      patrol_ping_pong: false   # drive the route back and forth instead (overrides patrol_loop)
 
       operator_request_service: /commander_operator/operator_request
       commander_state_topic: /crl_commander/state

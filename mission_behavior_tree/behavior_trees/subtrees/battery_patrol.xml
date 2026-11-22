@@ -6,7 +6,8 @@
   Use with <SubTree ID="BatteryPatrol" _autoremap="true"/>. The including file
   must also include subtrees/needs_charging.xml and subtrees/go_home.xml.
   Reads: battery_topic, battery_low, battery_charged, battery_is_voltage,
-         patrol_route, patrol_wgs, everything GoHome reads,
+         patrol_route, patrol_wgs, patrol_loop, patrol_ping_pong,
+         everything GoHome reads,
          recharging (bool latch, must exist as false before the first tick,
          e.g. 'recharging: false' in the mission YAML; kept across restarts).
   Writes: recharging.
@@ -40,9 +41,11 @@
 
         <Sequence name="patrol">
           <SetBlackboard output_key="recharging" value="false"/>
-          <!-- Looping, so it stays RUNNING until halted or failed. -->
+          <!-- Looping or ping-pong, so it stays RUNNING until halted or failed
+               (with neither, it would finish and the tree would restart it). -->
           <OperatorRequest name="patrol_route"
-                           goal="{patrol_route}" route="true" wgs="{patrol_wgs}" loop="true"
+                           goal="{patrol_route}" route="true" wgs="{patrol_wgs}"
+                           loop="{patrol_loop}" ping_pong="{patrol_ping_pong}"
                            service="{operator_request_service}"
                            state_topic="{commander_state_topic}"
                            accept_timeout="{accept_timeout}"

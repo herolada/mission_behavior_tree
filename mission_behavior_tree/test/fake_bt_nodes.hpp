@@ -80,6 +80,7 @@ public:
     r.wgs = getInput<bool>("wgs").value();
     r.route_goal_point = getInput<std::string>("route_goal_point").value();
     r.loop = getInput<bool>("loop").value();
+    r.ping_pong = getInput<bool>("ping_pong").value();
     return BT::NodeStatus::RUNNING;
   }
 
